@@ -1,7 +1,13 @@
-# K8s Multi-PHP Stack
+# K8s Multi-PHP Lab
 
 > เรียนรู้ Kubernetes แบบ hands-on ด้วยการ deploy **Laravel (PHP 8.4)** + **Laminas MVC (PHP 8.3)** + **MariaDB** + **Redis** บน Kubernetes cluster เดียวกัน
 > พร้อม HPA Auto-Scaling, SQL Benchmark 6 queries, Redis Cache, K8s Console realtime และ Automated Test Suite
+
+> **สถานะ:** โปรเจกต์เรียนรู้ Kubernetes จากเดือนเมษายน 2026 ไม่ใช่ระบบที่ใช้งานจริง และไม่ได้ดูแลต่อแล้ว
+>
+> - รันบน cluster ครั้งสุดท้ายเมื่อเมษายน 2026 ส่วนธันวาคม 2026 แก้ให้ติดตั้ง dependencies ได้อีกครั้ง กลับมาใช้ port มาตรฐาน และตรวจ manifest กับ schema ของ Kubernetes เท่านั้น ยังไม่ได้ deploy ซ้ำ
+> - รหัสผ่านใน `base/mysql-secret.yaml` เป็นค่าตัวอย่างที่เปิดเผย และ phpMyAdmin login ให้อัตโนมัติ ใช้ในเครื่องตัวเองเท่านั้น ห้ามเปิดบน server ที่เข้าได้จากอินเทอร์เน็ต
+> - Deployment `php74` กับโฟลเดอร์ `zend2` เป็นชื่อเก่า ข้างในคือ PHP 8.3 กับ Laminas MVC
 
 ---
 
@@ -10,7 +16,7 @@
 ```
                         Kubernetes Cluster (Docker Desktop)
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  Namespace: lab                                                         │
+│  Namespace: lab                                                          │
 │                                                                          │
 │  ┌────────────────┐                                                      │
 │  │    Apache 2.4   │  HTTPS :30443  /  HTTP :30080                       │
@@ -72,7 +78,7 @@
 # 1. Deploy ทั้งหมดด้วยคำสั่งเดียว (build images + apply manifests + port-forward)
 ./deploy.sh
 
-# 2. รัน test suite ตรวจสอบทุกอย่าง (40+ assertions)
+# 2. รัน test suite ตรวจสอบทุกอย่าง
 ./test.sh
 
 # 3. Sync code หลังแก้ไฟล์ (ไม่ต้อง redeploy)
@@ -83,7 +89,7 @@
 
 ```
 Step 1   ตรวจหา K8s nodes (Docker Desktop)
-Step 2   ติดตั้ง Laravel + Laminas ผ่าน Composer (ถ้ายังไม่มี)
+Step 2   ติดตั้ง vendor/ ของทั้งสองแอปผ่าน Composer (ถ้ายังไม่มี) และสร้าง .env
 Step 3   Build custom Docker images (lab-php83, lab-php84)
 Step 4   Load images เข้าทุก K8s node
 Step 5   Sync app code เข้า node containers
@@ -148,7 +154,6 @@ Step 10  Port-forward สำหรับ browser access
 ```
 Request 1 (cache miss):  DB Time ~20-200ms  → queries hit MariaDB
 Request 2 (cache hit):   DB Time <1ms       → queries hit Redis
-                         ลด DB load ได้ >90%
 ```
 
 ---
@@ -194,9 +199,9 @@ kubectl rollout undo deployment/php84 -n lab
 
 | Layer | Technology | Configuration | Effect |
 |-------|-----------|--------------|--------|
-| PHP Runtime | OPcache + JIT (tracing) | 128MB cache, 64MB JIT buffer | PHP execution เร็วขึ้น 2-3x |
-| Query Cache | Redis 7.2 Alpine | 128MB, LRU eviction, TTL 30s | DB load ลด >90% |
-| Database | MariaDB 10.11 InnoDB | 256MB buffer pool, 300 max connections | Query เร็วขึ้น 2-4x |
+| PHP Runtime | OPcache + JIT (tracing) | 128MB cache, 64MB JIT buffer | เก็บ bytecode ที่ compile แล้ว |
+| Query Cache | Redis 7.2 Alpine | 128MB, LRU eviction, TTL 30s | ลด query ที่ไปถึง DB |
+| Database | MariaDB 10.11 InnoDB | 256MB buffer pool, 300 max connections | เก็บ data/index ไว้ใน RAM |
 | Web Server | Apache 2.4 Event MPM | FastCGI proxy to PHP-FPM | Concurrent connections |
 | Auto-Scale | HPA v2 | CPU 50% target | รับ traffic spike |
 
@@ -221,7 +226,7 @@ kubectl rollout undo deployment/php84 -n lab
 k8s-multi-php/
 │
 ├── deploy.sh                    # Deploy ทั้งหมดด้วยคำสั่งเดียว
-├── test.sh                      # Automated test suite (40+ assertions)
+├── test.sh                      # Automated test suite
 ├── sync-code.sh                 # Sync code เข้า K8s nodes (hot reload)
 ├── lab.md                       # Lab guide — 9 hands-on exercises
 │
@@ -356,7 +361,7 @@ Internal (ClusterIP)
 ./test.sh
 ```
 
-รัน 40+ test assertions ครอบคลุม:
+ครอบคลุม:
 
 | Category | Tests |
 |----------|-------|

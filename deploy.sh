@@ -270,10 +270,7 @@ sleep 1
 
 if [ "$RUNTIME" = "k3s" ]; then
   # K3s: NodePort เปิดอยู่แล้วที่ 30080, 30443, 30888
-  # แต่ยังเพิ่ม port-forward ให้ phpMyAdmin ที่ 9888
-  $KUBECTL port-forward --address 0.0.0.0 svc/phpmyadmin 9888:80 -n lab &>/dev/null &
   echo "   ✅ NodePort พร้อมใช้ (30080/30443/30888)"
-  echo "   ✅ phpMyAdmin port-forward → 0.0.0.0:9888"
 else
   $KUBECTL port-forward svc/apache     30080:80  -n lab &>/dev/null &
   $KUBECTL port-forward svc/apache     30443:443 -n lab &>/dev/null &
