@@ -7,7 +7,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: php84
-  namespace: oway
+  namespace: lab
   labels:
     app: php84
     php-version: "8.4"
@@ -25,7 +25,7 @@ spec:
       serviceAccountName: k8s-reader
       containers:
         - name: php84
-          image: docker.io/library/oway-php84:latest
+          image: docker.io/library/lab-php84:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9000
@@ -34,6 +34,13 @@ spec:
                 name: app-env
             - secretRef:
                 name: mysql-secret
+          env:                       # ชื่อตัวแปรที่ Laravel อ่าน
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef: { name: mysql-secret, key: MYSQL_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: mysql-secret, key: MYSQL_PASSWORD }
           volumeMounts:
             - name: laravel-code
               mountPath: /var/www/laravel
@@ -55,7 +62,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: php84
-  namespace: oway
+  namespace: lab
 spec:
   selector:
     app: php84

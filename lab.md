@@ -1,4 +1,4 @@
-# Lab Guide — OWAY K8s Multi-PHP
+# Lab Guide — K8s Multi-PHP
 
 คู่มือการทดสอบและ test case สำหรับ Kubernetes concepts ทั้งหมดในโปรเจกต์นี้
 
@@ -34,7 +34,7 @@
 ### Verify ทุกอย่างพร้อม
 
 ```bash
-kubectl get pods -n oway
+kubectl get pods -n lab
 ```
 
 **Expected output:**
@@ -93,7 +93,7 @@ php84-xxxxxxxxx-xxxxx
 ### Test 1.3 — ดู load กระจายทาง kubectl
 
 ```bash
-kubectl get pods -n oway -o wide
+kubectl get pods -n lab -o wide
 ```
 
 **Expected:** pods กระจายอยู่บน node ต่างกัน (desktop-worker, desktop-control-plane)
@@ -108,7 +108,7 @@ kubectl get pods -n oway -o wide
 
 **Step 1: Flush Redis**
 ```bash
-kubectl exec -n oway deployment/redis -- redis-cli FLUSHALL
+kubectl exec -n lab deployment/redis -- redis-cli FLUSHALL
 ```
 
 **Step 2: Request แรก (cache miss)**
@@ -143,13 +143,13 @@ curl -sk https://laravel.localhost:30443 | grep -o '[0-9.]* ms\|cached'
 ### Test 2.3 — ดู Redis keys ที่ cache ไว้
 
 ```bash
-kubectl exec -n oway deployment/redis -- redis-cli KEYS "bq:*"
+kubectl exec -n lab deployment/redis -- redis-cli KEYS "bq:*"
 ```
 
 **Expected:** เห็น keys รูปแบบ `bq:xxxxxxxx` (md5 ของ query)
 
 ```bash
-kubectl exec -n oway deployment/redis -- redis-cli TTL "bq:<key>"
+kubectl exec -n lab deployment/redis -- redis-cli TTL "bq:<key>"
 ```
 
 **Expected:** TTL ระหว่าง 0-30 วินาที
@@ -177,7 +177,7 @@ kubectl exec -n oway deployment/redis -- redis-cli TTL "bq:<key>"
 
 ```bash
 # 1. Flush และดู miss
-kubectl exec -n oway deployment/redis -- redis-cli FLUSHALL
+kubectl exec -n lab deployment/redis -- redis-cli FLUSHALL
 curl -sk https://laravel.localhost:30443 > /dev/null  # miss
 
 # 2. รอ 31 วินาที
@@ -198,7 +198,7 @@ curl -sk https://laravel.localhost:30443 | grep -o 'val y">[0-9.]*'
 ### Test 3.1 — ดู HPA Status
 
 ```bash
-kubectl get hpa -n oway
+kubectl get hpa -n lab
 ```
 
 **Expected:**
@@ -233,7 +233,7 @@ done
 wait
 
 # ดู HPA scale ขึ้น
-watch -n 3 kubectl get hpa,pods -n oway -l app=php84
+watch -n 3 kubectl get hpa,pods -n lab -l app=php84
 ```
 
 **Expected sequence:**
@@ -254,8 +254,8 @@ watch -n 3 kubectl get hpa,pods -n oway -l app=php84
 
 ```bash
 # หลังหยุด load รอ 60 วินาที
-kubectl get hpa php84-hpa -n oway
-kubectl get pods -n oway -l app=php84 --no-headers | wc -l
+kubectl get hpa php84-hpa -n lab
+kubectl get pods -n lab -l app=php84 --no-headers | wc -l
 ```
 
 **Expected:** replicas กลับมาเป็น 2 (minReplicas)
@@ -265,7 +265,7 @@ kubectl get pods -n oway -l app=php84 --no-headers | wc -l
 ### Test 3.4 — ดู HPA Events
 
 ```bash
-kubectl describe hpa php84-hpa -n oway | tail -20
+kubectl describe hpa php84-hpa -n lab | tail -20
 ```
 
 **Expected:** เห็น events เช่น:
@@ -284,12 +284,12 @@ SuccessfulRescale  ...  New size: 4; reason: cpu resource utilization (percentag
 
 **Terminal 1: watch pods**
 ```bash
-watch -n 1 kubectl get pods -n oway -l app=php84
+watch -n 1 kubectl get pods -n lab -l app=php84
 ```
 
 **Terminal 2: kill pod**
 ```bash
-kubectl delete pod -n oway $(kubectl get pods -n oway -l app=php84 -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod -n lab $(kubectl get pods -n lab -l app=php84 -o jsonpath='{.items[0].metadata.name}')
 ```
 
 **Expected:** pod ถูกลบ → K8s สร้างใหม่ทันที → STATUS: ContainerCreating → Running ภายใน 10-15 วินาที
@@ -314,7 +314,7 @@ done
 
 **Terminal 2: kill pod**
 ```bash
-kubectl delete pod -n oway $(kubectl get pods -n oway -l app=php84 -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod -n lab $(kubectl get pods -n lab -l app=php84 -o jsonpath='{.items[0].metadata.name}')
 ```
 
 **Expected:** HTTP status ควรเป็น 200 ตลอด อาจมี 1-2 requests ที่ช้าลงแต่ไม่ควรเป็น 500
@@ -324,8 +324,8 @@ kubectl delete pod -n oway $(kubectl get pods -n oway -l app=php84 -o jsonpath='
 ### Test 4.3 — Kill MySQL แล้วดูว่า pod กลับมาเอง
 
 ```bash
-kubectl delete pod -n oway $(kubectl get pods -n oway -l app=mysql -o jsonpath='{.items[0].metadata.name}')
-watch -n 1 kubectl get pods -n oway -l app=mysql
+kubectl delete pod -n lab $(kubectl get pods -n lab -l app=mysql -o jsonpath='{.items[0].metadata.name}')
+watch -n 1 kubectl get pods -n lab -l app=mysql
 ```
 
 **Expected:** MySQL pod ใหม่ขึ้นมาภายใน 30 วินาที พร้อมข้อมูลเดิม (เพราะใช้ PVC)
@@ -349,14 +349,14 @@ done
 **Terminal 2: trigger rolling update**
 ```bash
 # เปลี่ยน annotation เพื่อ trigger restart
-kubectl rollout restart deployment/php84 -n oway
+kubectl rollout restart deployment/php84 -n lab
 ```
 
 **Expected:** HTTP 200 ตลอด ไม่มี downtime แม้ขณะ update
 
 ```bash
 # ดู progress
-kubectl rollout status deployment/php84 -n oway
+kubectl rollout status deployment/php84 -n lab
 ```
 
 ---
@@ -365,13 +365,13 @@ kubectl rollout status deployment/php84 -n oway
 
 ```bash
 # ดู history
-kubectl rollout history deployment/php84 -n oway
+kubectl rollout history deployment/php84 -n lab
 
 # Rollback ไป revision ก่อนหน้า
-kubectl rollout undo deployment/php84 -n oway
+kubectl rollout undo deployment/php84 -n lab
 
 # ยืนยัน rollback สำเร็จ
-kubectl rollout status deployment/php84 -n oway
+kubectl rollout status deployment/php84 -n lab
 ```
 
 ---
@@ -383,7 +383,7 @@ kubectl rollout status deployment/php84 -n oway
 ### Test 6.1 — ดู Resource Usage
 
 ```bash
-kubectl top pods -n oway
+kubectl top pods -n lab
 ```
 
 **Expected:**
@@ -399,7 +399,7 @@ redis-xxx         2m-10m       5-160Mi
 ### Test 6.2 — ดู Resource Limits
 
 ```bash
-kubectl describe pod -n oway $(kubectl get pods -n oway -l app=php84 -o jsonpath='{.items[0].metadata.name}') | grep -A6 "Limits\|Requests"
+kubectl describe pod -n lab $(kubectl get pods -n lab -l app=php84 -o jsonpath='{.items[0].metadata.name}') | grep -A6 "Limits\|Requests"
 ```
 
 **Expected:**
@@ -420,7 +420,7 @@ Requests:
 # ยิง CPU-heavy request แล้วดู throttle
 curl -sk "https://laravel.localhost:30443/?loops=5000000" -o /dev/null &
 sleep 2
-kubectl top pods -n oway -l app=php84
+kubectl top pods -n lab -l app=php84
 ```
 
 **Expected:** CPU ของ pod พุ่งขึ้น แต่ไม่เกิน limit (500m)
@@ -448,7 +448,7 @@ curl -sk https://laravel.localhost:30443/k8s/api | python3 -m json.tool | head -
 เปิด https://laravel.localhost:30443/k8s แล้วตรวจ:
 
 - [ ] HPA cards แสดง php84-hpa และ php74-hpa
-- [ ] Pods table แสดง pods ทั้งหมดใน namespace oway
+- [ ] Pods table แสดง pods ทั้งหมดใน namespace lab
 - [ ] CPU bar อัปเดตทุก 2 วินาที
 - [ ] Timestamp มุมบนขวาเปลี่ยนทุก 2 วินาที
 
@@ -498,33 +498,33 @@ curl -sk https://laravel.localhost:30443/k8s/api | python3 -m json.tool | head -
 ./sync-code.sh
 
 # ดูทุกอย่าง
-kubectl get all -n oway
+kubectl get all -n lab
 
 # ดู HPA + CPU usage
-kubectl get hpa -n oway && kubectl top pods -n oway
+kubectl get hpa -n lab && kubectl top pods -n lab
 
 # Flush Redis cache
-kubectl exec -n oway deployment/redis -- redis-cli FLUSHALL
+kubectl exec -n lab deployment/redis -- redis-cli FLUSHALL
 
 # เข้า MySQL
-kubectl exec -it deployment/mysql -n oway -- mysql -u oway -poway_secret mex_sellin
+kubectl exec -it deployment/mysql -n lab -- mysql -u lab -plab_secret shop_lab
 
 # ดู Redis keys
-kubectl exec -n oway deployment/redis -- redis-cli KEYS "*"
+kubectl exec -n lab deployment/redis -- redis-cli KEYS "*"
 
 # ดู logs
-kubectl logs -f deployment/php84 -n oway -c php84
-kubectl logs -f deployment/php74 -n oway -c php74
+kubectl logs -f deployment/php84 -n lab -c php84
+kubectl logs -f deployment/php74 -n lab -c php74
 
 # Kill pod (test self-healing)
-kubectl delete pod -n oway <pod-name>
+kubectl delete pod -n lab <pod-name>
 
 # Scale manual
-kubectl scale deployment php84 -n oway --replicas=5
+kubectl scale deployment php84 -n lab --replicas=5
 
 # Rollback
-kubectl rollout undo deployment/php84 -n oway
+kubectl rollout undo deployment/php84 -n lab
 
 # ลบทั้งหมด
-kubectl delete namespace oway
+kubectl delete namespace lab
 ```

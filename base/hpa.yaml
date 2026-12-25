@@ -8,7 +8,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: php84-hpa
-  namespace: oway
+  namespace: lab
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -39,7 +39,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: php74-hpa
-  namespace: oway
+  namespace: lab
 spec:
   scaleTargetRef:
     apiVersion: apps/v1

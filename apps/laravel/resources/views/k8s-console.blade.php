@@ -85,7 +85,7 @@ tr.new-pod td{animation:highlight 2s ease-out}
 <div class="header">
     <div>
         <div class="title">K8s <span>Auto-Scale</span> Console</div>
-        <div style="font-size:11px;color:#475569;margin-top:3px">Namespace: <span style="color:#38bdf8">oway</span> &nbsp;|&nbsp; Auto-refresh ทุก 2 วินาที</div>
+        <div style="font-size:11px;color:#475569;margin-top:3px">Namespace: <span style="color:#38bdf8">lab</span> &nbsp;|&nbsp; Auto-refresh ทุก 2 วินาที</div>
     </div>
     <div class="status-bar">
         <div class="refresh-ring"><div class="ring" id="ring"></div></div>

@@ -403,7 +403,7 @@ function k8sApi(string $path): mixed
 Route::get('/k8s', fn() => view('k8s-console'));
 
 Route::get('/k8s/api', function () {
-    $ns = 'oway';
+    $ns = 'lab';
 
     // Pods
     $podsRaw  = k8sApi("/api/v1/namespaces/{$ns}/pods") ?? ['items' => []];

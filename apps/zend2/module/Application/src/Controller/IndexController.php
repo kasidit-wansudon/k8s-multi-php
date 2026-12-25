@@ -62,9 +62,9 @@ class IndexController extends AbstractActionController
             'driver'   => 'pdo_mysql',
             'host'     => getenv('DB_HOST') ?: 'mysql',
             'port'     => (int)(getenv('DB_PORT') ?: 3306),
-            'dbname'   => getenv('DB_DATABASE') ?: 'mex_sellin',
-            'user'     => getenv('MYSQL_USER') ?: 'oway',
-            'password' => getenv('MYSQL_PASSWORD') ?: 'oway_secret',
+            'dbname'   => getenv('DB_DATABASE') ?: 'shop_lab',
+            'user'     => getenv('MYSQL_USER') ?: 'lab',
+            'password' => getenv('MYSQL_PASSWORD') ?: 'lab_secret',
             'charset'  => 'utf8mb4',
         ]);
 

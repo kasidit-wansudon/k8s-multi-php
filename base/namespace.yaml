@@ -1,7 +1,7 @@
-# Namespace — แยกทุกอย่างของ OWAY ออกจาก default
+# Namespace — แยกทุกอย่างของ Lab ออกจาก default
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: oway
+  name: lab
   labels:
-    app: oway-warehouse
+    app: lab-warehouse

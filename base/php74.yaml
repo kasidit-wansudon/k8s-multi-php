@@ -7,7 +7,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: php74
-  namespace: oway
+  namespace: lab
   labels:
     app: php74
     php-version: "8.3"
@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: php74
-          image: docker.io/library/oway-php83:latest
+          image: docker.io/library/lab-php83:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9000
@@ -54,7 +54,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: php74
-  namespace: oway
+  namespace: lab
 spec:
   selector:
     app: php74

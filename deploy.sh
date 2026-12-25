@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════
-#  OWAY K8s — Deploy ทั้งหมดด้วยคำสั่งเดียว
+#  K8s — Deploy ทั้งหมดด้วยคำสั่งเดียว
 #  รองรับทั้ง Docker Desktop (Mac) และ K3s (Linux)
 #  สั่ง: ./deploy.sh
 # ═══════════════════════════════════════════════════════
@@ -9,7 +9,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-echo "🚀 OWAY K8s — Starting full deploy..."
+echo "🚀 K8s — Starting full deploy..."
 echo ""
 
 # ─────────────────────────────────────────────────────
@@ -64,30 +64,26 @@ echo ""
 # ─────────────────────────────────────────────────────
 echo "📦 Checking PHP frameworks..."
 
-# Laminas MVC
-if [ ! -f "$SCRIPT_DIR/apps/zend2/vendor/autoload.php" ]; then
-  echo "   ⏳ Installing Laminas MVC Skeleton (อาจใช้เวลาสักครู่)..."
-  docker run --rm \
-    -v "$SCRIPT_DIR/apps/zend2":/app \
-    -u "$(id -u):$(id -g)" \
-    composer:latest \
-    create-project laminas/laminas-mvc-skeleton . --no-interaction --ignore-platform-req=php
-  echo "   ✅ Laminas MVC installed"
-else
-  echo "   ✅ Laminas MVC — already installed (skipping)"
-fi
+# โค้ดของแอปอยู่ใน repo แล้ว ขาดแค่ vendor/ — platform reqs ถูกตรวจใน image จริง
+install_vendor() {
+  local app="$1" name="$2"
+  if [ -f "$SCRIPT_DIR/apps/$app/vendor/autoload.php" ]; then
+    echo "   ✅ $name — already installed (skipping)"
+    return
+  fi
+  echo "   ⏳ Installing $name dependencies..."
+  docker run --rm -v "$SCRIPT_DIR/apps/$app":/app -u "$(id -u):$(id -g)" \
+    composer:2 install --no-interaction --no-scripts $3
+  echo "   ✅ $name installed"
+}
+install_vendor zend2   "Laminas MVC" "--ignore-platform-req=php --ignore-platform-req=ext-intl"
+install_vendor laravel "Laravel" ""
 
-# Laravel
-if [ ! -f "$SCRIPT_DIR/apps/laravel/vendor/autoload.php" ]; then
-  echo "   ⏳ Installing Laravel (อาจใช้เวลาสักครู่)..."
-  docker run --rm \
-    -v "$SCRIPT_DIR/apps/laravel":/app \
-    -u "$(id -u):$(id -g)" \
-    composer:latest \
-    create-project laravel/laravel . --no-interaction
-  echo "   ✅ Laravel installed"
-else
-  echo "   ✅ Laravel — already installed (skipping)"
+# Laravel ต้องมี APP_KEY (ค่า DB มาจาก ConfigMap/Secret)
+if [ ! -f "$SCRIPT_DIR/apps/laravel/.env" ]; then
+  sed "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" \
+    "$SCRIPT_DIR/apps/laravel/.env.example" > "$SCRIPT_DIR/apps/laravel/.env"
+  echo "   ✅ .env created with a new APP_KEY"
 fi
 
 # Set permissions for Laravel
@@ -95,8 +91,6 @@ echo "   🔒 Setting Laravel permissions..."
 chmod -R 777 "$SCRIPT_DIR/apps/laravel/storage" \
              "$SCRIPT_DIR/apps/laravel/bootstrap/cache" \
              "$SCRIPT_DIR/apps/laravel/database"
-[ -f "$SCRIPT_DIR/apps/laravel/database/database.sqlite" ] && \
-  chmod 777 "$SCRIPT_DIR/apps/laravel/database/database.sqlite"
 echo "   ✅ Permissions set"
 echo ""
 
@@ -105,22 +99,22 @@ echo ""
 # ─────────────────────────────────────────────────────
 echo "🐳 Building custom PHP images..."
 
-if ! docker image inspect oway-php83:latest &>/dev/null; then
-  echo "   ⏳ Building oway-php83 (PHP 8.3-FPM + Redis สำหรับ Laminas)..."
+if ! docker image inspect lab-php83:latest &>/dev/null; then
+  echo "   ⏳ Building lab-php83 (PHP 8.3-FPM + Redis สำหรับ Laminas)..."
   docker build -f "$SCRIPT_DIR/docker/php83.Dockerfile" \
-    -t oway-php83:latest "$SCRIPT_DIR/docker"
-  echo "   ✅ oway-php83 built"
+    -t lab-php83:latest "$SCRIPT_DIR/docker"
+  echo "   ✅ lab-php83 built"
 else
-  echo "   ✅ oway-php83 — already built (skipping)"
+  echo "   ✅ lab-php83 — already built (skipping)"
 fi
 
-if ! docker image inspect oway-php84:latest &>/dev/null; then
-  echo "   ⏳ Building oway-php84 (PHP 8.4-FPM + Redis สำหรับ Laravel)..."
+if ! docker image inspect lab-php84:latest &>/dev/null; then
+  echo "   ⏳ Building lab-php84 (PHP 8.4-FPM + Redis สำหรับ Laravel)..."
   docker build -f "$SCRIPT_DIR/docker/php84.Dockerfile" \
-    -t oway-php84:latest "$SCRIPT_DIR/docker"
-  echo "   ✅ oway-php84 built"
+    -t lab-php84:latest "$SCRIPT_DIR/docker"
+  echo "   ✅ lab-php84 built"
 else
-  echo "   ✅ oway-php84 — already built (skipping)"
+  echo "   ✅ lab-php84 — already built (skipping)"
 fi
 echo ""
 
@@ -130,8 +124,8 @@ echo ""
 echo "📦 Loading images into K8s..."
 
 IMAGES=(
-  "oway-php83:latest"
-  "oway-php84:latest"
+  "lab-php83:latest"
+  "lab-php84:latest"
   "phpmyadmin:latest"
   "mariadb:10.11"
   "httpd:2.4"
@@ -194,8 +188,8 @@ echo ""
 # STEP 5: แทนค่า hostPath จริงใน YAML ชั่วคราว
 # ─────────────────────────────────────────────────────
 TMPDIR_YAML=$(mktemp -d)
-for f in base/*.yaml; do
-  sed 's|/HOST_APPS/|/apps/|g' "$f" > "$TMPDIR_YAML/$(basename $f)"
+for f in "$SCRIPT_DIR"/base/*.yaml; do
+  sed 's|/HOST_APPS/|/apps/|g' "$f" > "$TMPDIR_YAML/$(basename "$f")"
 done
 
 # ─────────────────────────────────────────────────────
@@ -208,25 +202,25 @@ echo "🔐 Setting up TLS certificate..."
 CERT_DIR="$SCRIPT_DIR/certs"
 mkdir -p "$CERT_DIR"
 
-if [ ! -f "$CERT_DIR/oway-tls.crt" ] || [ ! -f "$CERT_DIR/oway-tls.key" ]; then
+if [ ! -f "$CERT_DIR/lab-tls.crt" ] || [ ! -f "$CERT_DIR/lab-tls.key" ]; then
   if command -v mkcert &>/dev/null; then
     echo "   ⏳ Generating mkcert certificate..."
-    mkcert -key-file "$CERT_DIR/oway-tls.key" \
-           -cert-file "$CERT_DIR/oway-tls.crt" \
+    mkcert -key-file "$CERT_DIR/lab-tls.key" \
+           -cert-file "$CERT_DIR/lab-tls.crt" \
            zend2.localhost laravel.localhost localhost "*.localhost"
     echo "   ✅ Certificate generated (mkcert — trusted by browser)"
   else
     echo "   ⏳ Generating self-signed certificate (openssl)..."
     openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-      -keyout "$CERT_DIR/oway-tls.key" \
-      -out "$CERT_DIR/oway-tls.crt" \
+      -keyout "$CERT_DIR/lab-tls.key" \
+      -out "$CERT_DIR/lab-tls.crt" \
       -subj "/CN=localhost" \
       -addext "subjectAltName=DNS:zend2.localhost,DNS:laravel.localhost,DNS:localhost,DNS:*.localhost" \
       2>/dev/null
     echo "   ✅ Self-signed certificate generated (browser จะขึ้น warning — ปกติสำหรับ dev)"
   fi
 else
-  echo "   ✅ Using existing cert: $CERT_DIR/oway-tls.crt"
+  echo "   ✅ Using existing cert: $CERT_DIR/lab-tls.crt"
 fi
 echo ""
 
@@ -237,10 +231,10 @@ echo "📋 Applying Kubernetes resources..."
 
 $KUBECTL apply -f "$TMPDIR_YAML/namespace.yaml"
 
-$KUBECTL create secret tls oway-tls \
-  --cert="$CERT_DIR/oway-tls.crt" \
-  --key="$CERT_DIR/oway-tls.key" \
-  -n oway --dry-run=client -o yaml | $KUBECTL apply -f -
+$KUBECTL create secret tls lab-tls \
+  --cert="$CERT_DIR/lab-tls.crt" \
+  --key="$CERT_DIR/lab-tls.key" \
+  -n lab --dry-run=client -o yaml | $KUBECTL apply -f -
 
 $KUBECTL apply -f "$TMPDIR_YAML/mysql-secret.yaml"
 $KUBECTL apply -f "$SCRIPT_DIR/base/app-env-configmap.yaml"
@@ -263,7 +257,7 @@ echo ""
 # STEP 8: รอทุก deployment พร้อม
 # ─────────────────────────────────────────────────────
 echo "⏳ Waiting for all pods to be ready..."
-$KUBECTL wait --for=condition=available deployment --all -n oway --timeout=180s
+$KUBECTL wait --for=condition=available deployment --all -n lab --timeout=180s
 echo ""
 
 # ─────────────────────────────────────────────────────
@@ -271,16 +265,19 @@ echo ""
 #   Linux server: bind 0.0.0.0 เพื่อให้เข้าจากภายนอกได้
 # ─────────────────────────────────────────────────────
 echo "🔗 Starting port-forward..."
-pkill -f "kubectl port-forward" 2>/dev/null || true
+pkill -f "kubectl port-forward svc/(apache|phpmyadmin)" 2>/dev/null || true
 sleep 1
 
 if [ "$RUNTIME" = "k3s" ]; then
-  # K3s: NodePort เปิดอยู่แล้วที่ 662, 663, 664
-  echo "   ✅ NodePort พร้อมใช้ (662/663/664)"
+  # K3s: NodePort เปิดอยู่แล้วที่ 30080, 30443, 30888
+  # แต่ยังเพิ่ม port-forward ให้ phpMyAdmin ที่ 9888
+  $KUBECTL port-forward --address 0.0.0.0 svc/phpmyadmin 9888:80 -n lab &>/dev/null &
+  echo "   ✅ NodePort พร้อมใช้ (30080/30443/30888)"
+  echo "   ✅ phpMyAdmin port-forward → 0.0.0.0:9888"
 else
-  $KUBECTL port-forward svc/apache     662:662  -n oway &>/dev/null &
-  $KUBECTL port-forward svc/apache     663:663  -n oway &>/dev/null &
-  $KUBECTL port-forward svc/phpmyadmin 664:664  -n oway &>/dev/null &
+  $KUBECTL port-forward svc/apache     30080:80  -n lab &>/dev/null &
+  $KUBECTL port-forward svc/apache     30443:443 -n lab &>/dev/null &
+  $KUBECTL port-forward svc/phpmyadmin 9888:80   -n lab &>/dev/null &
   echo "   ✅ Port-forward running in background"
 fi
 
@@ -301,30 +298,30 @@ echo "════════════════════════�
 echo "  ✅ Deploy สำเร็จ!"
 echo "════════════════════════════════════════════════"
 echo ""
-$KUBECTL get pods -n oway
+$KUBECTL get pods -n lab
 echo ""
 
 if [ "$RUNTIME" = "k3s" ]; then
-  echo "  🌐 Laminas MVC   → https://$SERVER_IP:663  (Host: zend2.localhost)"
-  echo "  🚀 Laravel       → https://$SERVER_IP:663  (Host: laravel.localhost)"
-  echo "  📈 K8s Console   → https://$SERVER_IP:663/k8s"
-  echo "  📊 phpMyAdmin    → http://$SERVER_IP:664"
+  echo "  🌐 Laminas MVC   → https://$SERVER_IP:30443  (Host: zend2.localhost)"
+  echo "  🚀 Laravel       → https://$SERVER_IP:30443  (Host: laravel.localhost)"
+  echo "  📈 K8s Console   → https://$SERVER_IP:30443/k8s"
+  echo "  📊 phpMyAdmin    → http://$SERVER_IP:30888"
   echo ""
   echo "  💡 เพิ่มใน /etc/hosts ของเครื่อง client:"
   echo "     $SERVER_IP  zend2.localhost laravel.localhost"
   echo ""
   echo "  🔒 Self-signed cert — browser จะขึ้น warning (ปกติสำหรับ dev/lab)"
 else
-  echo "  🌐 Laminas MVC   → https://zend2.localhost:663"
-  echo "  🚀 Laravel       → https://laravel.localhost:663"
-  echo "  📈 K8s Console   → https://laravel.localhost:663/k8s"
-  echo "  📊 phpMyAdmin    → http://localhost:664"
+  echo "  🌐 Laminas MVC   → https://zend2.localhost:30443"
+  echo "  🚀 Laravel       → https://laravel.localhost:30443"
+  echo "  📈 K8s Console   → https://laravel.localhost:30443/k8s"
+  echo "  📊 phpMyAdmin    → http://localhost:9888"
   echo ""
   echo "  🔒 HTTPS พร้อมใช้ — mkcert CA ติดตั้งใน Mac แล้ว browser ไม่ขึ้น warning"
 fi
 echo ""
 echo "  🔄 sync code ใหม่หลังแก้ไฟล์: ./sync-code.sh"
 echo "  📖 Lab & Test Cases: cat lab.md"
-echo "  🗑️  ลบทั้งหมด: kubectl delete namespace oway"
+echo "  🗑️  ลบทั้งหมด: kubectl delete namespace lab"
 echo "  🔌 หยุด port-forward: pkill -f 'kubectl port-forward'"
 echo ""

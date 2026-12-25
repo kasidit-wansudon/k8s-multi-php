@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════
-#  OWAY — Sync app code เข้า K8s
+#  Sync app code เข้า K8s
 #  รองรับทั้ง Docker Desktop (Mac) และ K3s (Linux)
 #  ใช้หลังจากแก้ไฟล์ใน apps/zend2 หรือ apps/laravel
 #  สั่ง: ./sync-code.sh
@@ -31,8 +31,8 @@ if [ "$RUNTIME" = "k3s" ]; then
   echo "   🔄 Rolling restart PHP pods..."
   KUBECTL="kubectl"
   command -v kubectl &>/dev/null || KUBECTL="k3s kubectl"
-  $KUBECTL rollout restart deployment/php84 -n oway 2>/dev/null || true
-  $KUBECTL rollout restart deployment/php74 -n oway 2>/dev/null || true
+  $KUBECTL rollout restart deployment/php84 -n lab 2>/dev/null || true
+  $KUBECTL rollout restart deployment/php74 -n lab 2>/dev/null || true
   echo "   ✅ PHP pods restarting"
 else
   # Docker Desktop: docker cp เข้า node containers

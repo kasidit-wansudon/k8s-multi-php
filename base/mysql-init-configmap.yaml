@@ -3,7 +3,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: mysql-init-sql
-  namespace: oway
+  namespace: lab
 data:
   01-sample.sql: |
     CREATE TABLE IF NOT EXISTS users (
@@ -23,13 +23,13 @@ data:
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
     INSERT INTO users (username, email) VALUES
-    ('admin', 'admin@oway.com'),
-    ('staff1', 'staff1@oway.com'),
-    ('staff2', 'staff2@oway.com');
+    ('admin', 'admin@example.com'),
+    ('staff1', 'staff1@example.com'),
+    ('staff2', 'staff2@example.com');
 
     INSERT INTO products (sku, name, price, stock) VALUES
-    ('PROD-001', 'OPPO A60', 5990.00, 150),
-    ('PROD-002', 'OPPO Enco Air4', 1290.00, 300),
-    ('PROD-003', 'Case OPPO A60', 290.00, 500),
+    ('PROD-001', 'A60', 5990.00, 150),
+    ('PROD-002', 'Enco Air4', 1290.00, 300),
+    ('PROD-003', 'Case A60', 290.00, 500),
     ('PROD-004', 'USB-C Cable 1m', 190.00, 800),
     ('PROD-005', 'Powerbank 10000mAh', 690.00, 200);

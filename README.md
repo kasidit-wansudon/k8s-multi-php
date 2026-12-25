@@ -1,4 +1,4 @@
-# OWAY K8s Multi-PHP Stack
+# K8s Multi-PHP Stack
 
 > เรียนรู้ Kubernetes แบบ hands-on ด้วยการ deploy **Laravel (PHP 8.4)** + **Laminas MVC (PHP 8.3)** + **MariaDB** + **Redis** บน Kubernetes cluster เดียวกัน
 > พร้อม HPA Auto-Scaling, SQL Benchmark 6 queries, Redis Cache, K8s Console realtime และ Automated Test Suite
@@ -10,7 +10,7 @@
 ```
                         Kubernetes Cluster (Docker Desktop)
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  Namespace: oway                                                         │
+│  Namespace: lab                                                         │
 │                                                                          │
 │  ┌────────────────┐                                                      │
 │  │    Apache 2.4   │  HTTPS :30443  /  HTTP :30080                       │
@@ -84,7 +84,7 @@
 ```
 Step 1   ตรวจหา K8s nodes (Docker Desktop)
 Step 2   ติดตั้ง Laravel + Laminas ผ่าน Composer (ถ้ายังไม่มี)
-Step 3   Build custom Docker images (oway-php83, oway-php84)
+Step 3   Build custom Docker images (lab-php83, lab-php84)
 Step 4   Load images เข้าทุก K8s node
 Step 5   Sync app code เข้า node containers
 Step 6   แทนค่า hostPath ใน YAML
@@ -182,10 +182,10 @@ CPU < 50%  →  HPA ลด pods กลับ (รอ 30 วินาที stabi
 
 ```bash
 # Zero-downtime update
-kubectl rollout restart deployment/php84 -n oway
+kubectl rollout restart deployment/php84 -n lab
 
 # Rollback ถ้ามีปัญหา
-kubectl rollout undo deployment/php84 -n oway
+kubectl rollout undo deployment/php84 -n lab
 ```
 
 ---
@@ -226,7 +226,7 @@ k8s-multi-php/
 ├── lab.md                       # Lab guide — 9 hands-on exercises
 │
 ├── base/                        # Kubernetes manifests
-│   ├── namespace.yaml           # Namespace: oway
+│   ├── namespace.yaml           # Namespace: lab
 │   ├── apache.yaml              # Apache reverse proxy + NodePort Service
 │   ├── apache-config.yaml       # httpd.conf + VirtualHost configs (SSL)
 │   ├── php84.yaml               # Laravel Deployment + ClusterIP Service
@@ -255,8 +255,8 @@ k8s-multi-php/
 │       └── ...
 │
 ├── certs/                       # TLS certificates (mkcert generated)
-│   ├── oway-tls.crt
-│   └── oway-tls.key
+│   ├── lab-tls.crt
+│   └── lab-tls.key
 │
 └── mysql/                       # (Reserved for MySQL data)
 ```
@@ -267,7 +267,7 @@ k8s-multi-php/
 
 | Resource | Name | Details |
 |----------|------|---------|
-| **Namespace** | `oway` | Project isolation |
+| **Namespace** | `lab` | Project isolation |
 | **Deployment** | `apache` | 1 replica, reverse proxy + TLS |
 | **Deployment** | `php84` | 2-8 replicas (HPA), Laravel |
 | **Deployment** | `php74` | 1-6 replicas (HPA), Laminas |
@@ -284,7 +284,7 @@ k8s-multi-php/
 | **HPA** | `php74-hpa` | CPU 50%, 1-6 pods |
 | **PVC** | `mysql-pvc` | 1Gi ReadWriteOnce |
 | **Secret** | `mysql-secret` | DB credentials |
-| **Secret** | `oway-tls` | TLS cert + key |
+| **Secret** | `lab-tls` | TLS cert + key |
 | **ConfigMap** | `app-env` | Shared env vars |
 | **ConfigMap** | `apache-config` | Apache config files |
 | **ConfigMap** | `mysql-init-sql` | DB initialization SQL |
@@ -322,9 +322,9 @@ Internal (ClusterIP)
 | `volumes:` | PersistentVolumeClaim | `mysql.yaml` (1Gi PVC) |
 | `environment:` | ConfigMap / Secret | `app-env-configmap.yaml` |
 | `docker-compose up` | `./deploy.sh` | deploy.sh |
-| `docker-compose down` | `kubectl delete namespace oway` | - |
-| `docker-compose ps` | `kubectl get pods -n oway` | - |
-| `docker-compose logs` | `kubectl logs -n oway` | - |
+| `docker-compose down` | `kubectl delete namespace lab` | - |
+| `docker-compose ps` | `kubectl get pods -n lab` | - |
+| `docker-compose logs` | `kubectl logs -n lab` | - |
 | *(ไม่มี)* | HPA Auto-Scaling | `hpa.yaml` |
 | *(ไม่มี)* | Self-Healing | Built-in K8s |
 | *(ไม่มี)* | Rolling Update | Built-in K8s |
@@ -382,29 +382,29 @@ Internal (ClusterIP)
 ./test.sh                                      # Run test suite
 
 # ────────────────── Monitor ──────────────────
-kubectl get pods -n oway                       # ดู pods ทั้งหมด
-kubectl get hpa -n oway                        # ดู HPA status + CPU%
-kubectl top pods -n oway                       # ดู CPU/Memory usage realtime
-kubectl get all -n oway                        # ดูทุก resource
+kubectl get pods -n lab                       # ดู pods ทั้งหมด
+kubectl get hpa -n lab                        # ดู HPA status + CPU%
+kubectl top pods -n lab                       # ดู CPU/Memory usage realtime
+kubectl get all -n lab                        # ดูทุก resource
 
 # ────────────────── Logs ──────────────────
-kubectl logs -f deployment/php84 -n oway       # Laravel logs
-kubectl logs -f deployment/php74 -n oway       # Laminas logs
-kubectl logs -f deployment/apache -n oway      # Apache access logs
-kubectl logs -f deployment/mysql -n oway       # MySQL logs
+kubectl logs -f deployment/php84 -n lab       # Laravel logs
+kubectl logs -f deployment/php74 -n lab       # Laminas logs
+kubectl logs -f deployment/apache -n lab      # Apache access logs
+kubectl logs -f deployment/mysql -n lab       # MySQL logs
 
 # ────────────────── Debug ──────────────────
-kubectl exec -it deployment/mysql -n oway -- mysql -u oway -poway_secret mex_sellin
-kubectl exec -it deployment/redis -n oway -- redis-cli
-kubectl describe pod <pod-name> -n oway        # ดู events + status
+kubectl exec -it deployment/mysql -n lab -- mysql -u lab -plab_secret shop_lab
+kubectl exec -it deployment/redis -n lab -- redis-cli
+kubectl describe pod <pod-name> -n lab        # ดู events + status
 
 # ────────────────── Scale ──────────────────
-kubectl scale deployment php84 -n oway --replicas=5    # Manual scale (HPA override กลับ)
-kubectl rollout restart deployment/php84 -n oway       # Rolling update
-kubectl rollout undo deployment/php84 -n oway          # Rollback
+kubectl scale deployment php84 -n lab --replicas=5    # Manual scale (HPA override กลับ)
+kubectl rollout restart deployment/php84 -n lab       # Rolling update
+kubectl rollout undo deployment/php84 -n lab          # Rollback
 
 # ────────────────── Cleanup ──────────────────
-kubectl delete namespace oway                  # ลบทุกอย่าง
+kubectl delete namespace lab                  # ลบทุกอย่าง
 pkill -f 'kubectl port-forward'                # หยุด port-forward
 ```
 
@@ -440,7 +440,7 @@ pkill -f 'kubectl port-forward'                # หยุด port-forward
 | `APP_TIMEZONE` | `Asia/Bangkok` | Application timezone |
 | `DB_HOST` | `mysql` | MariaDB service name (K8s DNS) |
 | `DB_PORT` | `3306` | MariaDB port |
-| `DB_DATABASE` | `mex_sellin` | Database name |
+| `DB_DATABASE` | `shop_lab` | Database name |
 | `REDIS_HOST` | `redis` | Redis service name (K8s DNS) |
 | `REDIS_PORT` | `6379` | Redis port |
 | `CACHE_TTL` | `30` | Query cache lifetime (seconds) |
@@ -452,8 +452,8 @@ pkill -f 'kubectl port-forward'                # หยุด port-forward
 ### Pods ไม่ขึ้น (Pending / CrashLoopBackOff)
 
 ```bash
-kubectl describe pod <pod-name> -n oway    # ดู Events section
-kubectl logs <pod-name> -n oway            # ดู container logs
+kubectl describe pod <pod-name> -n lab    # ดู Events section
+kubectl logs <pod-name> -n lab            # ดู container logs
 ```
 
 ### HPA ไม่ scale (TARGETS = \<unknown\>)
@@ -461,7 +461,7 @@ kubectl logs <pod-name> -n oway            # ดู container logs
 ```bash
 # ตรวจว่า metrics-server ทำงาน
 kubectl get deployment metrics-server -n kube-system
-kubectl top pods -n oway    # ต้องแสดง CPU/Memory ได้
+kubectl top pods -n lab    # ต้องแสดง CPU/Memory ได้
 ```
 
 ### Browser ขึ้น certificate warning
@@ -471,7 +471,7 @@ kubectl top pods -n oway    # ต้องแสดง CPU/Memory ได้
 mkcert -install
 
 # สร้าง cert ใหม่
-rm certs/oway-tls.*
+rm certs/lab-tls.*
 ./deploy.sh    # จะสร้างใหม่อัตโนมัติ
 ```
 
@@ -479,8 +479,8 @@ rm certs/oway-tls.*
 
 ```bash
 pkill -f 'kubectl port-forward'
-kubectl port-forward svc/apache 30080:80 30443:443 -n oway &
-kubectl port-forward svc/phpmyadmin 9888:80 -n oway &
+kubectl port-forward svc/apache 30080:80 30443:443 -n lab &
+kubectl port-forward svc/phpmyadmin 9888:80 -n lab &
 ```
 
 ### Code ไม่อัปเดตหลังแก้ไฟล์

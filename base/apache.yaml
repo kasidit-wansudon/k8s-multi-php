@@ -7,7 +7,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: apache
-  namespace: oway
+  namespace: lab
   labels:
     app: apache
 spec:
@@ -25,8 +25,8 @@ spec:
           image: httpd:2.4
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 662
-            - containerPort: 663
+            - containerPort: 80
+            - containerPort: 443
           volumeMounts:
             - name: httpd-conf
               mountPath: /usr/local/apache2/conf/httpd.conf
@@ -42,7 +42,7 @@ spec:
             - name: laravel-code
               mountPath: /var/www/laravel      # ← mount โฟลเดอร์จริง
             - name: ssl-cert
-              mountPath: /etc/ssl/oway         # ← self-signed cert
+              mountPath: /etc/ssl/lab         # ← self-signed cert
               readOnly: true
           resources:
             requests:
@@ -80,24 +80,24 @@ spec:
             type: Directory
         - name: ssl-cert
           secret:
-            secretName: oway-tls
+            secretName: lab-tls
 
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: apache
-  namespace: oway
+  namespace: lab
 spec:
   selector:
     app: apache
   ports:
     - name: http
-      port: 662
-      targetPort: 662
-      nodePort: 662
+      port: 80
+      targetPort: 80
+      nodePort: 30080
     - name: https
-      port: 663
-      targetPort: 663
-      nodePort: 663
+      port: 443
+      targetPort: 443
+      nodePort: 30443
   type: NodePort
